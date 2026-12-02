@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>小票机生成器</title>
+<style>
+:root {
+  --bg: #f5f7fa;
+  --card: #ffffff;
+  --accent: #7ec8a3;
+  --text: #333;
+  --border: #e8e8e8;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+}
+.header {
+  background: white;
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+.logo {
+  width: 40px; height: 40px; border-radius: 12px;
+  background: linear-gradient(135deg, var(--accent), #a8e6cf);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px;
+}
+h1 { font-size: 18px; }
+.sub { font-size: 12px; color: #888; }
+.main {
+  display: grid;
+  grid-template-columns: 1fr 420px;
+  gap: 20px;
+  max-width: 1300px;
+  margin: 20px auto;
+  padding: 0 16px;
+}
+@media (max-width: 960px) {
+  .main { grid-template-columns: 1fr; }
+}
+.panel {
+  background: var(--card);
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.06);
+}
+.panel h3 { margin-bottom: 16px; font-size: 16px; }
+label { display: block; font-size: 13px; color: #666; margin: 12px 0 6px; }
+input, textarea, select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 14px;
+  background: #fafafa;
+}
+input:focus, textarea:focus { outline: none; border-color: var(--accent); background: white; }
+.item-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+  align-items: center;
+}
+.item-row input { flex: 1; }
+.item-row .num { flex: 0 0 80px; }
+.btn {
+  background: var(--accent);
+  color: white;
+  border: none;
+  border-radius: 10px;
+  padding: 10px 16px;
+  cursor: pointer;
+  font-size: 14px;
+  width: 100%;
+  margin-top: 8px;
+}
+.btn:hover { opacity: 0.9; }
+.btn-outline {
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+}
+.btn-danger { background: #ff6b6b; width: auto; padding: 8px 12px; margin: 0; }
+.themes, .layouts {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.theme-dot, .layout-btn {
+  width: 36px; height: 36px; border-radius: 50%;
+  cursor: pointer;
+  border: 3px solid transparent;
+  transition: 0.2s;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; background: #eee;
+}
+.theme-dot.active, .layout-btn.active { border-color: #333; transform: scale(1.1); }
+.opt-row { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+.opt-row input[type=checkbox] { width: auto; }
+.char-preview, .logo-preview {
+  width: 100%;
+  max-height: 120px;
+  object-fit: contain;
+  border-radius: 12px;
+  margin: 8px 0;
+  background: #f8f8f8;
+}
+/* 3D Preview */
+.preview-wrap {
+  perspective: 1000px;
+  height: 520px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  user-select: none;
+}
+.preview-wrap:active { cursor: grabbing; }
+.receipt-3d {
+  width: 320px;
+  transform-style: preserve-3d;
+  transition: transform 0.1s linear;
+}
+.receipt {
+  background: white;
+  border-radius: 16px;
+  padding: 24px 20px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.1);
+  position: relative;
+  overflow: hidden;
+  min-height: 400px;
+}
+.receipt.layout-top .logo-slot { text-align: center; margin-bottom: 12px; }
+.receipt.layout-left { display: flex; gap: 12px; }
+.receipt.layout-left .logo-slot { width: 80px; flex-shrink: 0; }
+.receipt.layout-center .logo-slot { text-align: center; margin: 8px 0; }
+.receipt.layout-bg { background-size: 120px; background-repeat: no-repeat; background-position: right 20px top 40px; background-opacity: 0.15; }
+.logo-slot img { max-width: 100%; max-height: 80px; border-radius: 8px; }
+.receipt-header { text-align: center; margin-bottom: 16px; }
+.receipt-title { font-size: 24px; font-weight: 700; margin: 8px 0 4px; }
+.receipt-sub { font-size: 12px; color: #888; }
+.meta { font-size: 12px; color: #666; margin: 6px 0; }
+table { width: 100%; font-size: 13px; border-collapse: collapse; margin: 12px 0; }
+th { text-align: left; border-bottom: 1px dashed #ddd; padding: 6px 0; font-weight: 500; }
+td { padding: 8px 0; }
+.right { text-align: right; }
+.totals { border-top: 1px dashed #ccc; margin-top: 12px; padding-top: 10px; font-size: 13px; }
+.totals div { display: flex; justify-content: space-between; margin: 6px 0; }
+.barcode {
+  text-align: center;
+  margin: 16px 0 8px;
+  height: 50px;
+  background: repeating-linear-gradient(90deg, #000 0 2px, transparent 2px 5px);
+  position: relative;
+}
+.barcode span {
+  position: absolute;
+  bottom: -18px;
+  left: 0; right: 0;
+  font-size: 11px;
+  color: #333;
+  background: white;
+}
+.thanks { text-align: center; font-size: 12px; color: #888; margin-top: 28px; }
+.char-img { width: 100%; border-radius: 12px; margin: 12px 0; max-height: 160px; object-fit: cover; }
+.actions { display: flex; gap: 8px; margin-top: 12px; }
+.actions .btn { flex: 1; margin: 0; }
+.hint { font-size: 11px; color: #aaa; text-align: center; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="header">
+  <div class="logo">🐱</div>
+  <div>
+    <h1>小票机生成器</h1>
+    <div class="sub">自定义内容 · 多种排版 · 360° 3D旋转 · 导出PNG</div>
+  </div>
+</div>
+
+<div class="main">
+  <div class="panel">
+    <h3>设计内容</h3>
+    <label>主标题</label>
+    <input id="title" value="小票机新版" oninput="update()">
+    <label>副标题</label>
+    <input id="subtitle" value="NEW RECEIPT" oninput="update()">
+    <label>结单说明</label>
+    <input id="desc" value="按单结清 · 谢绝挂账" oninput="update()">
+    <label>订单时间</label>
+    <input id="date" type="datetime-local" oninput="update()">
+    <label>单号</label>
+    <input id="no" value="HP-206031" oninput="update()">
+
+    <div class="opt-row"><input type="checkbox" id="showBoard" onchange="update()"><label for="showBoard" style="margin:0">显示板名</label></div>
+    <input id="board" placeholder="板名" oninput="update()" style="display:none">
+    <div class="opt-row"><input type="checkbox" id="showStaff" onchange="update()"><label for="showStaff" style="margin:0">显示派单/接待名</label></div>
+    <input id="staff" placeholder="派单/接待名" oninput="update()" style="display:none">
+    <div class="opt-row"><input type="checkbox" id="showGroup" onchange="update()"><label for="showGroup" style="margin:0">显示团名 + Logo</label></div>
+    <input id="group" placeholder="团名" oninput="update()" style="display:none">
+    <label id="logoLabel" style="display:none">团名Logo</label>
+    <input type="file" accept="image/*" id="logoFile" onchange="loadLogo(this)" style="display:none">
+    <img id="logoPreview" class="logo-preview" style="display:none">
+
+    <label>角色图片（可选）</label>
+    <input type="file" accept="image/*" id="charFile" onchange="loadChar(this)">
+    <img id="charPreview" class="char-preview" style="display:none">
+
+    <label>项目明细</label>
+    <div id="itemList"></div>
+    <button class="btn btn-outline" onclick="addItem()">+ 添加项目</button>
+
+    <label>优惠金额</label>
+    <input id="discount" type="number" value="0" oninput="update()">
+    <label>卡内余额</label>
+    <input id="balance" type="number" value="1000" oninput="update()">
+    <label>备注</label>
+    <textarea id="note" rows="2" oninput="update()">今天这份手气，记得带回家</textarea>
+    <label>条码文字</label>
+    <input id="barcode" value="HP-206031" oninput="update()">
+    <label>感谢语</label>
+    <input id="thanks" value="祝饼饼在小票机新版玩得开心" oninput="update()">
+
+    <label>主题配色</label>
+    <div class="themes">
+      <div class="theme-dot active" style="background:#7ec8a3" data-c="#7ec8a3" onclick="setTheme(this)"></div>
+      <div class="theme-dot" style="background:#ffb6c1" data-c="#ffb6c1" onclick="setTheme(this)"></div>
+      <div class="theme-dot" style="background:#a0c4ff" data-c="#a0c4ff" onclick="setTheme(this)"></div>
+      <div class="theme-dot" style="background:#ffd6a5" data-c="#ffd6a5" onclick="setTheme(this)"></div>
+      <div class="theme-dot" style="background:#d4a5ff" data-c="#d4a5ff" onclick="setTheme(this)"></div>
+    </div>
+
+    <label>排版选择（Logo位置）</label>
+    <div class="layouts">
+      <div class="layout-btn active" data-layout="top" onclick="setLayout(this)">顶</div>
+      <div class="layout-btn" data-layout="left" onclick="setLayout(this)">左</div>
+      <div class="layout-btn" data-layout="center" onclick="setLayout(this)">中</div>
+      <div class="layout-btn" data-layout="bg" onclick="setLayout(this)">背</div>
+    </div>
+
+    <div class="actions">
+      <button class="btn" onclick="save()">保存设计</button>
+      <button class="btn" onclick="exportPNG()">生成PNG</button>
+    </div>
+    <button class="btn btn-outline" onclick="load()">加载已保存</button>
+  </div>
+
+  <div class="panel">
+    <h3 style="text-align:center">小票预览 · 拖拽360°旋转</h3>
+    <div class="preview-wrap" id="previewWrap">
+      <div class="receipt-3d" id="receipt3d">
+        <div id="receipt" class="receipt layout-top"></div>
+      </div>
+    </div>
+    <div class="hint">按住鼠标拖动可360°无死角旋转</div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script>
+let items = [{name:"双排上分 SHUANG PAI", price:128, qty:1, sub:"陪陪 · 小鱼"}];
+let charSrc = "";
+let logoSrc = "";
+let currentLayout = "top";
+let rotX = 0, rotY = 0;
+let isDragging = false, lastX = 0, lastY = 0;
+
+const wrap = document.getElementById("previewWrap");
+const card = document.getElementById("receipt3d");
+
+wrap.addEventListener("mousedown", e => { isDragging = true; lastX = e.clientX; lastY = e.clientY; });
+window.addEventListener("mouseup", () => isDragging = false);
+window.addEventListener("mousemove", e => {
+  if (!isDragging) return;
+  rotY += (e.clientX - lastX) * 0.6;
+  rotX -= (e.clientY - lastY) * 0.6;
+  lastX = e.clientX; lastY = e.clientY;
+  card.style.transform = `rotateX(${rotX}deg) rotateY(${rotY}deg)`;
+});
+
+function toggleOpts() {
+  document.getElementById("board").style.display = document.getElementById("showBoard").checked ? "block" : "none";
+  document.getElementById("staff").style.display = document.getElementById("showStaff").checked ? "block" : "none";
+  const g = document.getElementById("showGroup").checked;
+  document.getElementById("group").style.display = g ? "block" : "none";
+  document.getElementById("logoLabel").style.display = g ? "block" : "none";
+  document.getElementById("logoFile").style.display = g ? "block" : "none";
+}
+
+document.getElementById("showBoard").onchange = () => { toggleOpts(); update(); };
+document.getElementById("showStaff").onchange = () => { toggleOpts(); update(); };
+document.getElementById("showGroup").onchange = () => { toggleOpts(); update(); };
+
+function renderItems() {
+  const list = document.getElementById("itemList");
+  list.innerHTML = "";
+  items.forEach((it, i) => {
+    const div = document.createElement("div");
+    div.className = "item-row";
+    div.innerHTML = `
+      <input value="${it.name}" oninput="items[${i}].name=this.value;update()" placeholder="项目名称">
+      <input class="num" type="number" value="${it.price}" oninput="items[${i}].price=+this.value;update()" placeholder="单价">
+      <input class="num" type="number" value="${it.qty}" oninput="items[${i}].qty=+this.value;update()" placeholder="数量">
+      <button class="btn-danger" onclick="items.splice(${i},1);renderItems();update()">×</button>
+    `;
+    list.appendChild(div);
+    const sub = document.createElement("input");
+    sub.placeholder = "子描述（可选）";
+    sub.value = it.sub || "";
+    sub.style.marginTop = "4px";
+    sub.oninput = () => { items[i].sub = sub.value; update(); };
+    list.appendChild(sub);
+  });
+}
+
+function addItem() {
+  items.push({name:"新项目", price:0, qty:1, sub:""});
+  renderItems();
+  update();
+}
+
+function loadChar(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    charSrc = e.target.result;
+    const img = document.getElementById("charPreview");
+    img.src = charSrc;
+    img.style.display = "block";
+    update();
+  };
+  reader.readAsDataURL(file);
+}
+
+function loadLogo(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    logoSrc = e.target.result;
+    const img = document.getElementById("logoPreview");
+    img.src = logoSrc;
+    img.style.display = "block";
+    update();
+  };
+  reader.readAsDataURL(file);
+}
+
+function setLayout(el) {
+  document.querySelectorAll(".layout-btn").forEach(b => b.classList.remove("active"));
+  el.classList.add("active");
+  currentLayout = el.dataset.layout;
+  update();
+}
+
+function update() {
+  toggleOpts();
+  const title = document.getElementById("title").value;
+  const subtitle = document.getElementById("subtitle").value;
+  const desc = document.getElementById("desc").value;
+  const date = document.getElementById("date").value || new Date().toISOString().slice(0,16);
+  const no = document.getElementById("no").value;
+  const discount = +document.getElementById("discount").value || 0;
+  const balance = +document.getElementById("balance").value || 0;
+  const note = document.getElementById("note").value;
+  const barcode = document.getElementById("barcode").value;
+  const thanks = document.getElementById("thanks").value;
+  const showBoard = document.getElementById("showBoard").checked;
+  const board = document.getElementById("board").value;
+  const showStaff = document.getElementById("showStaff").checked;
+  const staff = document.getElementById("staff").value;
+  const showGroup = document.getElementById("showGroup").checked;
+  const group = document.getElementById("group").value;
+
+  let subtotal = 0;
+  let rows = "";
+  items.forEach((it, idx) => {
+    const sum = it.price * it.qty;
+    subtotal += sum;
+    rows += `<tr>
+      <td><b>${String(idx+1).padStart(2,"0")}</b> ${it.name}${it.sub ? `<br><small style="color:#888">${it.sub}</small>` : ""}</td>
+      <td class="right">${it.qty} 件</td>
+      <td class="right">¥${sum.toFixed(0)}</td>
+    </tr>`;
+  });
+  const total = Math.max(0, subtotal - discount);
+
+  const charHtml = charSrc ? `<img class="char-img" src="${charSrc}">` : "";
+  const logoHtml = (showGroup && logoSrc) ? `<div class="logo-slot"><img src="${logoSrc}"></div>` : "";
+  const groupHtml = (showGroup && group) ? `<div class="meta">团名：${group}</div>` : "";
+  const boardHtml = (showBoard && board) ? `<div class="meta">板名：${board}</div>` : "";
+  const staffHtml = (showStaff && staff) ? `<div class="meta">派单/接待：${staff}</div>` : "";
+
+  const receipt = document.getElementById("receipt");
+  receipt.className = `receipt layout-${currentLayout}`;
+  if (currentLayout === "bg" && logoSrc) {
+    receipt.style.backgroundImage = `url(${logoSrc})`;
+    receipt.style.backgroundSize = "100px";
+    receipt.style.backgroundRepeat = "no-repeat";
+    receipt.style.backgroundPosition = "right 16px top 30px";
+    receipt.style.opacity = "1";
+  } else {
+    receipt.style.backgroundImage = "";
+  }
+
+  receipt.innerHTML = `
+    ${currentLayout !== "bg" ? logoHtml : ""}
+    <div class="receipt-header">
+      <div style="font-size:13px;letter-spacing:2px;color:var(--accent)">SETTLEMENT · 结单凭证</div>
+      <div class="receipt-title">${title}</div>
+      <div class="receipt-sub">${subtitle}</div>
+      <div class="receipt-sub">${desc}</div>
+    </div>
+    <div class="meta">NO. ${no}</div>
+    <div class="meta">${date.replace("T"," ")}</div>
+    ${boardHtml}
+    ${staffHtml}
+    ${groupHtml}
+    ${charHtml}
+    <table>
+      <thead><tr><th>明细 ITEM</th><th class="right">数量</th><th class="right">金额</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <div class="totals">
+      <div><span>总单合计 TOTAL</span><span>¥${subtotal.toFixed(0)}</span></div>
+      ${discount ? `<div><span>优惠</span><span>-¥${discount.toFixed(0)}</span></div>` : ""}
+      <div><strong>实付金额 PAID</strong><strong>¥${total.toFixed(0)}</strong></div>
+      <div><span>卡内余额 BALANCE</span><span>¥${balance.toFixed(0)}</span></div>
+    </div>
+    ${note ? `<div style="text-align:center;font-size:13px;margin:16px 0;color:#555">「${note}」</div>` : ""}
+    <div class="barcode"><span>${barcode}</span></div>
+    <div class="thanks">${thanks}</div>
+  `;
+}
+
+function setTheme(el) {
+  document.querySelectorAll(".theme-dot").forEach(d => d.classList.remove("active"));
+  el.classList.add("active");
+  document.documentElement.style.setProperty("--accent", el.dataset.c);
+  update();
+}
+
+function save() {
+  const data = {
+    title: document.getElementById("title").value,
+    subtitle: document.getElementById("subtitle").value,
+    desc: document.getElementById("desc").value,
+    date: document.getElementById("date").value,
+    no: document.getElementById("no").value,
+    discount: document.getElementById("discount").value,
+    balance: document.getElementById("balance").value,
+    note: document.getElementById("note").value,
+    barcode: document.getElementById("barcode").value,
+    thanks: document.getElementById("thanks").value,
+    items, charSrc, logoSrc, currentLayout,
+    showBoard: document.getElementById("showBoard").checked,
+    board: document.getElementById("board").value,
+    showStaff: document.getElementById("showStaff").checked,
+    staff: document.getElementById("staff").value,
+    showGroup: document.getElementById("showGroup").checked,
+    group: document.getElementById("group").value,
+    theme: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim()
+  };
+  localStorage.setItem("receiptDesign", JSON.stringify(data));
+  alert("已保存");
+}
+
+function load() {
+  const raw = localStorage.getItem("receiptDesign");
+  if (!raw) return alert("无保存记录");
+  const d = JSON.parse(raw);
+  ["title","subtitle","desc","date","no","discount","balance","note","barcode","thanks","board","staff","group"].forEach(k => {
+    if (d[k] !== undefined && document.getElementById(k)) document.getElementById(k).value = d[k];
+  });
+  document.getElementById("showBoard").checked = !!d.showBoard;
+  document.getElementById("showStaff").checked = !!d.showStaff;
+  document.getElementById("showGroup").checked = !!d.showGroup;
+  items = d.items || items;
+  charSrc = d.charSrc || "";
+  logoSrc = d.logoSrc || "";
+  currentLayout = d.currentLayout || "top";
+  if (charSrc) { const img = document.getElementById("charPreview"); img.src = charSrc; img.style.display = "block"; }
+  if (logoSrc) { const img = document.getElementById("logoPreview"); img.src = logoSrc; img.style.display = "block"; }
+  if (d.theme) document.documentElement.style.setProperty("--accent", d.theme);
+  document.querySelectorAll(".layout-btn").forEach(b => b.classList.toggle("active", b.dataset.layout === currentLayout));
+  toggleOpts();
+  renderItems();
+  update();
+}
+
+async function exportPNG() {
+  const el = document.getElementById("receipt");
+  const canvas = await html2canvas(el, {backgroundColor: "#ffffff", scale: 2, useCORS: true});
+  const a = document.createElement("a");
+  a.href = canvas.toDataURL("image/png");
+  a.download = `小票_${Date.now()}.png`;
+  a.click();
+}
+
+document.getElementById("date").value = new Date().toISOString().slice(0,16);
+renderItems();
+update();
+</script>
+</body>
+</html>
